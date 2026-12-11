@@ -85,7 +85,8 @@ def main():
     methods = ["bm25"] + (["embedding", "hybrid"] if use_model else [])
     retrieval = {m: recall_mrr(index, with_ids, m) for m in methods}
     # keyword-only runs must not switch the embeddings off, so they only save BM25_THRESHOLD
-    tuned = {"ALPHA": best[3], "THRESHOLD": best[0]} if use_model else {"BM25_THRESHOLD": best[0]}
+    tuned = ({"MODEL_NAME": config.MODEL_NAME, "ALPHA": best[3], "THRESHOLD": best[0]} if use_model
+             else {"BM25_THRESHOLD": best[0]})
     with open("tuned.json", "w", encoding="utf-8") as f:
         json.dump(tuned, f, indent=2)
 
@@ -104,7 +105,7 @@ def main():
     with open("eval_results.json", "w", encoding="utf-8") as f:
         json.dump(results, f, ensure_ascii=False, indent=2)
 
-    print(f"KB: {results['kb_file']} ({len(df)} passages)")
+    print(f"KB: {results['kb_file']} ({len(df)} passages)   model: {config.MODEL_NAME if use_model else 'none'}")
     for m, r in retrieval.items():
         print(f"  {m:9s} {r}")
     print(f"Best ALPHA = {best[3]}, THRESHOLD = {best[0]}  ->  bot correct on {best[1]}/{len(queries)} test questions")

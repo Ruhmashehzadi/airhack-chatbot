@@ -318,7 +318,8 @@ def answer(index: Index, user_text: str) -> dict:
     if has_pii(text):
         result["warnings"].append("🔒 Please never share your CNIC, phone number or email. It was hidden and not stored. "
                                   "We cannot check personal licence status here.")
-        text = mask_pii(text)
+        result.update(status="refuse", message=REFUSAL)   # never search with personal data
+        return result
     if is_injection(text):
         result.update(status="blocked", message="⛔ Request blocked. I can't change my rules. I only share information "
                                                 "from official licence records, with sources.")

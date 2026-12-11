@@ -167,7 +167,10 @@ def chat_page():
         st.session_state.history = []
     for n, (role, payload) in enumerate(st.session_state.history):
         with st.chat_message(role, avatar="🙋" if role == "user" else "🚗"):
-            st.text(payload) if role == "user" else render(payload, key=f"h{n}")
+            if role == "user":
+                st.text(payload)
+            else:
+                render(payload, key=f"h{n}")
 
     if not st.session_state.history:
         st.markdown("#### What do you want to know?")

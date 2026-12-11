@@ -7,3 +7,4 @@ logs/
 my-finetuned-model/
 venv/
 env/
+models/

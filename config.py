@@ -27,5 +27,8 @@ if _os.path.exists(_tuned):
     with open(_tuned, encoding="utf-8") as _f:
         _t = _json.load(_f)
     ALPHA = float(_t.get("ALPHA", ALPHA))
+    MODEL_NAME = _t.get("MODEL_NAME", MODEL_NAME)
     THRESHOLD = float(_t.get("THRESHOLD", THRESHOLD))
     BM25_THRESHOLD = float(_t.get("BM25_THRESHOLD", BM25_THRESHOLD))
+if _os.environ.get("MODEL_NAME"):                    # lets eval.py test a fine-tuned model before it is used
+    MODEL_NAME = _os.environ["MODEL_NAME"]
