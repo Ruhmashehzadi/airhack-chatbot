@@ -15,6 +15,7 @@ import streamlit as st
 
 import config
 import search
+import ui
 
 try:                                    # .env is for local runs only; it is never committed
     from dotenv import load_dotenv
@@ -23,6 +24,7 @@ except ImportError:
     pass
 
 st.set_page_config(page_title="License Sahulat", page_icon="🚗", layout="centered")
+ui.apply_style()
 
 os.makedirs("logs", exist_ok=True)
 logging.basicConfig(filename="logs/chat.log", level=logging.INFO, format="%(asctime)s %(message)s")
@@ -124,8 +126,7 @@ def render(res: dict, key: str = "x"):
         st.markdown(md_escape(res["message"]))
         return
     m = res["main"]
-    st.markdown(f"**{md_escape(m['title'])}**")
-    st.markdown(md_escape(m["text"]))
+    ui.passage(m)
     st.caption(source_line(m))
     st.progress(min(max(m["score"], 0.0), 1.0), text=f"Match confidence: {m['score']:.2f}")
     for c in res["others"]:
@@ -157,9 +158,7 @@ def render(res: dict, key: str = "x"):
 
 # ---------------------------------------------------------------- pages
 def chat_page():
-    st.title("🚗 License Sahulat")
-    st.caption("Punjab driving licence guide · English · اردو · Roman Urdu · Every answer comes from official records "
-               "with its source.")
+    ui.hero()
     index = current_index()
     if index.model is None:
         st.info("Running in keyword search mode.")
@@ -183,7 +182,7 @@ def chat_page():
         cols = st.columns(3)
         for i, (label, q) in enumerate(topics.items()):
             cols[i % 3].button(label, key=f"topic-{i}", on_click=ask, args=(q,), use_container_width=True)
-    typed = st.chat_input(f"Ask about licences (max {config.MAX_INPUT_CHARS} characters)")
+    typed = st.chat_input(f"Ask in English, اردو or Roman Urdu (max {config.MAX_INPUT_CHARS} characters)")
     query = typed if typed is not None else st.session_state.pop("pending", None)
     if query is None:
         return
@@ -295,6 +294,7 @@ No AI writes the answers: every answer is a passage from the licence records, wi
         st.info("Run `python eval.py` to show evaluation results here.")
 
 
+ui.sidebar_brand()
 page = st.sidebar.radio("Menu", ["💬 Chat", "ℹ️ About", "🔐 Admin"])
 try:
     _idx = current_index()
