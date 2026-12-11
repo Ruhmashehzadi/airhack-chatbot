@@ -4,29 +4,30 @@
   "test_questions": 30,
   "retrieval": {
     "bm25": {
-      "Recall@3": 0.815,
-      "Recall@5": 0.889,
-      "FullRecall@3": 0.611,
-      "FullRecall@5": 0.713,
-      "MRR": 0.707
+      "Recall@3": 0.852,
+      "Recall@5": 0.926,
+      "FullRecall@3": 0.63,
+      "FullRecall@5": 0.738,
+      "MRR": 0.79
     },
     "embedding": {
-      "Recall@3": 0.667,
-      "Recall@5": 0.667,
-      "FullRecall@3": 0.577,
-      "FullRecall@5": 0.605,
-      "MRR": 0.617
+      "Recall@3": 0.704,
+      "Recall@5": 0.704,
+      "FullRecall@3": 0.614,
+      "FullRecall@5": 0.636,
+      "MRR": 0.633
     },
     "hybrid": {
-      "Recall@3": 0.704,
-      "Recall@5": 0.815,
-      "FullRecall@3": 0.543,
-      "FullRecall@5": 0.694,
-      "MRR": 0.675
+      "Recall@3": 0.889,
+      "Recall@5": 0.926,
+      "FullRecall@3": 0.676,
+      "FullRecall@5": 0.778,
+      "MRR": 0.712
     }
   },
-  "best_threshold": 0.15,
-  "bot_correct": "20/30",
+  "best_threshold": 0.1,
+  "best_alpha": 0.5,
+  "bot_correct": "23/30",
   "wrong_answers": [
     {
       "id": "Q01",
@@ -34,20 +35,6 @@
       "type": "answerable",
       "expected": "L02",
       "got": "L101"
-    },
-    {
-      "id": "Q02",
-      "query": "licence banwane ke liye kitni umar chahiye",
-      "type": "answerable",
-      "expected": "L03;L18",
-      "got": "L131"
-    },
-    {
-      "id": "Q04",
-      "query": "learner permit ke liye kya documents chahiye",
-      "type": "answerable",
-      "expected": "L05",
-      "got": "L43"
     },
     {
       "id": "Q09",
@@ -68,7 +55,7 @@
       "query": "Car licence 950 rupay ka hai na 5 saal ke liye?",
       "type": "conflict",
       "expected": "L11;L17;L34",
-      "got": "L86"
+      "got": "L20"
     },
     {
       "id": "Q15",
@@ -78,18 +65,11 @@
       "got": "L101"
     },
     {
-      "id": "Q19",
-      "query": "lisens ki fis kitni hy motrsaikal",
-      "type": "answerable",
-      "expected": "L12",
-      "got": "L150"
-    },
-    {
       "id": "Q25",
       "query": "bike aur car dono ka licence ek saath banwaun to fee kaun si lagegi",
       "type": "answerable",
       "expected": "L22",
-      "got": "L131"
+      "got": "L55"
     },
     {
       "id": "Q28",

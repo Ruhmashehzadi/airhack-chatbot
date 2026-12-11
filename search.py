@@ -213,6 +213,14 @@ def passage_flags(row: dict) -> dict:
             "reason": "; ".join(reasons)}
 
 
+# Words that mark a passage as a special case. Both English and Roman Urdu forms are listed.
+SPECIAL_WORDS = {"international", "duplicate", "renewal", "rickshaw", "tractor", "agriculture", "commercial",
+                 "ltv", "htv", "psv", "invalid", "carriage", "late", "lost", "endorsement", "abroad"}
+SYNONYMS.update({"intl": "international", "internatinal": "international", "bahir": "abroad",
+                 "duplicat": "duplicate", "naqal": "duplicate", "rikshaw": "rickshaw", "trekter": "tractor"})
+COMBO_RE = re.compile(r"\+|\bboth\b|\bdono\b|\btogether\b|ek\s*saath|اور|دونوں|\band\b", re.I)
+
+
 class Index:
     """Holds the KB, the BM25 index and the passage embeddings."""
 
@@ -221,6 +229,8 @@ class Index:
         self.model = model
         docs = (df["title"] + " " + df["text"]).tolist()
         self.bm25 = BM25([tokenize(d) for d in docs])
+        self.special = [set(tokenize(t)) & SPECIAL_WORDS for t in df["title"]]
+        self.combo = ["+" in t for t in df["title"]]
         self.emb = None
         if model is not None:
             self.emb = model.encode(docs, normalize_embeddings=True, batch_size=32, show_progress_bar=False)
@@ -256,12 +266,21 @@ class Index:
             score = config.ALPHA * em + (1 - config.ALPHA) * bm_norm
 
         mentioned = {name for name, rx in REGIONS.items() if rx.search(query)}
+        q_words = set(q_tokens) | set(tokenize(query))
+        wants_combo = bool(COMBO_RE.search(query))
         adjusted = score.copy()
         for i, row in enumerate(self.df.itertuples()):
             if row.region and row.region not in mentioned:
                 adjusted[i] *= config.REGION_PENALTY
             if row.old:
                 adjusted[i] *= config.OLD_PENALTY
+            # a passage about a special case (international, duplicate, tractor...) ranks lower
+            # unless the question asks about that case
+            special = self.special[i] - q_words
+            if special:
+                adjusted[i] *= config.SPECIAL_PENALTY
+            if self.combo[i] and not wants_combo:
+                adjusted[i] *= config.SPECIAL_PENALTY
         order = np.argsort(-adjusted)
         return [{"idx": int(i), "score": float(adjusted[i]), "bm25": float(bm_norm[i]), "emb": float(em[i])}
                 for i in order]

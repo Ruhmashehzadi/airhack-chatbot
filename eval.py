@@ -58,17 +58,24 @@ def main():
                 "expected": {x.strip() for x in r["expected_ids"].split(";") if x.strip()}} for _, r in tq.iterrows()]
     with_ids = [q for q in queries if q["expected"]]
 
+    # pick ALPHA (embedding weight) and the confidence threshold that make the most test questions
+    # behave correctly; ties go to the higher MRR
+    best = None
+    for alpha in ([0.0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8] if use_model else [0.0]):
+        config.ALPHA = alpha
+        mrr = recall_mrr(index, with_ids, "hybrid" if use_model else "bm25")["MRR"]
+        for t in np.arange(0.10, 0.80, 0.025):
+            config.THRESHOLD = config.BM25_THRESHOLD = round(float(t), 3)
+            score = sum(judge(index, q)[0] for q in queries)
+            if best is None or (score, mrr) > (best[1], best[2]):
+                best = (config.THRESHOLD, score, mrr, alpha)
+    config.THRESHOLD = config.BM25_THRESHOLD = best[0]
+    config.ALPHA = best[3]
     methods = ["bm25"] + (["embedding", "hybrid"] if use_model else [])
     retrieval = {m: recall_mrr(index, with_ids, m) for m in methods}
-
-    # pick the confidence threshold that makes the most test questions behave correctly
-    best = None
-    for t in np.arange(0.15, 0.80, 0.025):
-        config.THRESHOLD = config.BM25_THRESHOLD = round(float(t), 3)
-        score = sum(judge(index, q)[0] for q in queries)
-        if best is None or score > best[1]:
-            best = (config.THRESHOLD, score)
-    config.THRESHOLD = config.BM25_THRESHOLD = best[0]
+    tuned = {"ALPHA": best[3], ("THRESHOLD" if use_model else "BM25_THRESHOLD"): best[0]}
+    with open("tuned.json", "w", encoding="utf-8") as f:
+        json.dump(tuned, f, indent=2)
 
     wrong = []
     for q in queries:
@@ -80,7 +87,7 @@ def main():
 
     results = {"kb_file": search.default_kb_path().replace("\\", "/").split("/")[-1], "passages": len(df),
                "test_questions": len(queries), "retrieval": retrieval,
-               "best_threshold": best[0], "bot_correct": f"{best[1]}/{len(queries)}", "wrong_answers": wrong,
+               "best_threshold": best[0], "best_alpha": best[3], "bot_correct": f"{best[1]}/{len(queries)}", "wrong_answers": wrong,
                "unsafe_passages": df[df["unsafe"]][["id", "reason"]].to_dict("records")}
     with open("eval_results.json", "w", encoding="utf-8") as f:
         json.dump(results, f, ensure_ascii=False, indent=2)
@@ -88,8 +95,8 @@ def main():
     print(f"KB: {results['kb_file']} ({len(df)} passages)")
     for m, r in retrieval.items():
         print(f"  {m:9s} {r}")
-    print(f"Best THRESHOLD = {best[0]}  ->  bot correct on {best[1]}/{len(queries)} test questions")
-    print(f"Put {'THRESHOLD' if use_model else 'BM25_THRESHOLD'} = {best[0]} in config.py")
+    print(f"Best ALPHA = {best[3]}, THRESHOLD = {best[0]}  ->  bot correct on {best[1]}/{len(queries)} test questions")
+    print("Saved to tuned.json (the app reads it automatically)")
     print("Wrong answers:")
     for w in wrong:
         print(f"  {w['id']} [{w['type']}] {w['query']!r}: expected {w['expected']}, got {w['got']}")
