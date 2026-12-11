@@ -4,8 +4,8 @@ Results on `test_queries.csv` with `license_kb_v2.csv` (hybrid search, ALPHA 0.5
 
 | Method | Recall@3 | Recall@5 | MRR |
 |---|---|---|---|
-| BM25 (keywords) | 0.852 | 0.926 | 0.790 |
-| Embeddings only | 0.704 | 0.704 | 0.633 |
+| BM25 (keywords) | 0.852 | 0.889 | 0.786 |
+| Embeddings only | 0.704 | 0.704 | 0.613 |
 | **Hybrid (used)** | **0.889** | **0.926** | 0.712 |
 
 Hybrid finds the right passage in the top 3 most often, so we use it. Bot correct on 32 of 38 test questions
