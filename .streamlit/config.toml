@@ -7,18 +7,18 @@ maxUploadSize = 1
 
 [theme]
 base = "dark"
-primaryColor = "#2DD4BF"
-backgroundColor = "#0B1220"
-secondaryBackgroundColor = "#131C2E"
-textColor = "#E6EDF7"
-linkColor = "#5EEAD4"
-borderColor = "#24324D"
+primaryColor = "#10B981"
+backgroundColor = "#07120E"
+secondaryBackgroundColor = "#0F1E19"
+textColor = "#E8F1EC"
+linkColor = "#6EE7B7"
+borderColor = "#1E3A30"
 showWidgetBorder = true
 baseRadius = "0.75rem"
 font = "sans-serif"
 headingFontWeights = [800, 700]
 
 [theme.sidebar]
-backgroundColor = "#0E1626"
-secondaryBackgroundColor = "#16213A"
-borderColor = "#24324D"
+backgroundColor = "#0A1F18"
+secondaryBackgroundColor = "#11271F"
+borderColor = "#1E3A30"

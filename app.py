@@ -172,7 +172,8 @@ def chat_page():
                 render(payload, key=f"h{n}")
 
     if not st.session_state.history:
-        st.markdown("#### What do you want to know?")
+        ui.journey(ask)
+        ui.section("Popular questions", "one tap to ask")
         topics = {"🪪 Get a licence": "How do I get a driving licence?",
                   "💰 Fees": "motorcycle licence ki fees kitni hai",
                   "🎂 Minimum age": "لائسنس کے لیے کم از کم عمر کیا ہے؟",
@@ -182,6 +183,7 @@ def chat_page():
         cols = st.columns(3)
         for i, (label, q) in enumerate(topics.items()):
             cols[i % 3].button(label, key=f"topic-{i}", on_click=ask, args=(q,), use_container_width=True)
+        ui.footer()
     typed = st.chat_input(f"Ask in English, اردو or Roman Urdu (max {config.MAX_INPUT_CHARS} characters)")
     query = typed if typed is not None else st.session_state.pop("pending", None)
     if query is None:
@@ -307,5 +309,6 @@ if st.sidebar.button("🗑️ Clear chat", use_container_width=True):
     st.session_state.history = []
     st.session_state.pop("pending", None)
     st.rerun()
+ui.sidebar_tips()
 st.sidebar.caption("Confirm everything on dlims.punjab.gov.pk")
 {"💬 Chat": chat_page, "ℹ️ About": about_page, "🔐 Admin": admin_page}[page]()
