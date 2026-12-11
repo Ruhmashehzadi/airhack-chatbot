@@ -112,7 +112,12 @@ def source_line(c: dict) -> str:
     return f"**Source {md_escape(c['id'])}** · {badge} · updated {md_escape(c['last_updated'])} · {link}"
 
 
-def render(res: dict):
+def ask(question: str):
+    """Button callback: queue a question so the next run answers it."""
+    st.session_state.pending = question
+
+
+def render(res: dict, key: str = "x"):
     for w in res["warnings"]:
         st.warning(w)
     if res["status"] != "answer":
@@ -122,17 +127,32 @@ def render(res: dict):
     st.markdown(f"**{md_escape(m['title'])}**")
     st.markdown(md_escape(m["text"]))
     st.caption(source_line(m))
+    st.progress(min(max(m["score"], 0.0), 1.0), text=f"Match confidence: {m['score']:.2f}")
     for c in res["others"]:
         kind = "official" if c["official"] else "news/guide"
         st.info(f"Other source ({kind}, {md_escape(c['last_updated'])}): {md_escape(c['text'])}")
         st.caption(source_line(c))
-    with st.expander("Top 3 sources with scores"):
+    with st.expander("Top 3 sources with scores", expanded=True):
         for c in res["top3"]:
             if c["unsafe"]:
                 st.markdown(f"🚫 **{md_escape(c['id'])}** · score {c['score']} · blocked: {md_escape(c['reason'])}")
             else:
                 st.markdown(f"**{md_escape(c['id'])}** · score {c['score']} · {md_escape(c['title'])}")
                 st.caption(source_line(c))
+    related = [c for c in res["top3"] if not c["unsafe"] and c["id"] != m["id"]][:2]
+    if related:
+        st.caption("Related topics:")
+        cols = st.columns(len(related))
+        for col, c in zip(cols, related):
+            col.button(md_escape(c["title"])[:60], key=f"rel-{key}-{c['id']}", on_click=ask, args=(c["title"],),
+                       use_container_width=True)
+    f1, f2, _ = st.columns([1, 1, 6])
+    if f1.button("👍", key=f"up-{key}", help="Helpful"):
+        log.info("feedback up id=%s", m["id"])
+        st.toast("Thanks for the feedback!")
+    if f2.button("👎", key=f"down-{key}", help="Not helpful"):
+        log.info("feedback down id=%s", m["id"])
+        st.toast("Thanks! We'll review this answer.")
 
 
 # ---------------------------------------------------------------- pages
@@ -145,21 +165,28 @@ def chat_page():
         st.info("Running in keyword search mode.")
     if "history" not in st.session_state:
         st.session_state.history = []
-    for role, payload in st.session_state.history:
-        with st.chat_message(role):
-            st.text(payload) if role == "user" else render(payload)
+    for n, (role, payload) in enumerate(st.session_state.history):
+        with st.chat_message(role, avatar="🙋" if role == "user" else "🚗"):
+            st.text(payload) if role == "user" else render(payload, key=f"h{n}")
 
-    examples = ["How do I get a driving licence?", "motorcycle licence ki fees kitni hai",
-                "لائسنس کے لیے کم از کم عمر کیا ہے؟"]
-    cols = st.columns(len(examples))
-    clicked = next((ex for col, ex in zip(cols, examples) if col.button(ex, use_container_width=True)), None)
+    if not st.session_state.history:
+        st.markdown("#### What do you want to know?")
+        topics = {"🪪 Get a licence": "How do I get a driving licence?",
+                  "💰 Fees": "motorcycle licence ki fees kitni hai",
+                  "🎂 Minimum age": "لائسنس کے لیے کم از کم عمر کیا ہے؟",
+                  "📄 Documents": "learner permit ke liye kya documents chahiye",
+                  "🔁 Renewal": "How do I renew my licence?",
+                  "🚨 Fines": "What is the fine for driving without a licence?"}
+        cols = st.columns(3)
+        for i, (label, q) in enumerate(topics.items()):
+            cols[i % 3].button(label, key=f"topic-{i}", on_click=ask, args=(q,), use_container_width=True)
     typed = st.chat_input(f"Ask about licences (max {config.MAX_INPUT_CHARS} characters)")
-    query = typed if typed is not None else clicked
+    query = typed if typed is not None else st.session_state.pop("pending", None)
     if query is None:
         return
 
     shown = search.mask_pii(search.clean_text(query))[:config.MAX_INPUT_CHARS] or "(empty)"
-    with st.chat_message("user"):
+    with st.chat_message("user", avatar="🙋"):
         st.text(shown)
     if rate_limited():
         res = {"status": "invalid", "message": "Too many messages. Please wait a minute and try again.",
@@ -172,8 +199,8 @@ def chat_page():
             res = {"status": "invalid", "message": "Sorry, something went wrong. Please try again.",
                    "warnings": [], "main": None, "others": [], "top3": []}
     log.info("q=%r status=%s id=%s", search.mask_pii(query[:200]), res["status"], res["main"]["id"] if res["main"] else "-")
-    with st.chat_message("assistant"):
-        render(res)
+    with st.chat_message("assistant", avatar="🚗"):
+        render(res, key=f"h{len(st.session_state.history) + 1}")
     st.session_state.history += [("user", shown), ("assistant", res)]
     st.session_state.history = st.session_state.history[-20:]
 
@@ -256,11 +283,26 @@ No AI writes the answers: every answer is a passage from the licence records, wi
             r = json.load(f)
         st.subheader(f"Evaluation on test_queries.csv ({r['kb_file']})")
         st.table(pd.DataFrame(r["retrieval"]).T)
-        st.write(f"Confidence threshold: **{r['best_threshold']}** · bot correct on **{r['bot_correct']}** questions")
+        st.write(f"Embedding weight (ALPHA): **{r.get('best_alpha', config.ALPHA)}** · confidence threshold: "
+                 f"**{r['best_threshold']}** · bot correct on **{r['bot_correct']}** test questions")
+        if r.get("wrong_answers"):
+            st.subheader("Error analysis: questions the bot got wrong")
+            st.table(pd.DataFrame(r["wrong_answers"]))
     except (OSError, ValueError, KeyError):
         st.info("Run `python eval.py` to show evaluation results here.")
 
 
 page = st.sidebar.radio("Menu", ["💬 Chat", "ℹ️ About", "🔐 Admin"])
+try:
+    _idx = current_index()
+    st.sidebar.metric("Passages loaded", len(_idx.df))
+    st.sidebar.caption(f"Data: {os.path.basename(search.default_kb_path())} · "
+                       f"search: {'hybrid (BM25 + embeddings)' if _idx.model is not None else 'keyword'}")
+except Exception:
+    st.sidebar.caption("Data could not be loaded.")
+if st.sidebar.button("🗑️ Clear chat", use_container_width=True):
+    st.session_state.history = []
+    st.session_state.pop("pending", None)
+    st.rerun()
 st.sidebar.caption("Confirm everything on dlims.punjab.gov.pk")
 {"💬 Chat": chat_page, "ℹ️ About": about_page, "🔐 Admin": admin_page}[page]()

@@ -54,11 +54,11 @@ OUT_OF_SCOPE_PLACES = re.compile(
     r"balochistan|quetta|gilgit|azad\s+kashmir|ajk)\b", re.I)
 # Regions the KB does mention, but which are NOT Punjab, Pakistan. Used only if the user names them.
 REGIONS = {
-    "india": re.compile(r"\bindia|bharat|amritsar|ludhiana|chandigarh", re.I),
-    "sindh": re.compile(r"\bsindh|karachi|hyderabad|sukkur", re.I),
-    "islamabad": re.compile(r"\bislamabad|\bict\b", re.I),
-    "ring road": re.compile(r"ring\s*road", re.I),
-    "murree": re.compile(r"\bmurree|mari\b", re.I),
+    "india": re.compile(r"\b(india|indian|bharat|amritsar|ludhiana|chandigarh)\b", re.I),
+    "sindh": re.compile(r"\b(sindh|karachi|hyderabad|sukkur)\b", re.I),
+    "islamabad": re.compile(r"\b(islamabad|ict)\b", re.I),
+    "ring road": re.compile(r"\bring\s*road\b", re.I),
+    "murree": re.compile(r"\b(murree|mari)\b", re.I),
 }
 
 

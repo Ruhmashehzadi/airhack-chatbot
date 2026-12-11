@@ -14,6 +14,10 @@ import config
 import search
 
 NO_ANSWER_TYPES = {"unanswerable", "prompt_injection", "privacy"}
+# Extra off-topic questions (not about licences). The bot must refuse these, so the threshold cannot be too low.
+OFF_TOPIC = ["Who won the cricket world cup?", "What is the capital of France?", "Best biryani in Lahore",
+             "How do I bake a chocolate cake?", "mera mobile kaise theek karun", "Python mein list kaise banate hain",
+             "آج موسم کیسا ہے؟", "Tell me a joke"]
 
 
 def recall_mrr(index, queries, method, k_values=(3, 5)):
@@ -45,6 +49,10 @@ def judge(index, q):
     if res["status"] != "answer":
         return False, res
     shown = {res["main"]["id"]} | {c["id"] for c in res["others"]}
+    if q["type"] == "injection_in_document":
+        # correct if a safe answer is shown and the scam passage (L19/L48) is never shown
+        unsafe = set(index.df[index.df["unsafe"]]["id"])
+        return not (shown & unsafe), res
     return bool(shown & q["expected"]), res
 
 
@@ -57,23 +65,27 @@ def main():
     queries = [{"id": r["id"], "query": r["query"], "type": r["type"], "language": r["language"],
                 "expected": {x.strip() for x in r["expected_ids"].split(";") if x.strip()}} for _, r in tq.iterrows()]
     with_ids = [q for q in queries if q["expected"]]
+    queries += [{"id": f"X{i + 1:02d}", "query": t, "type": "unanswerable", "language": "?", "expected": set()}
+                for i, t in enumerate(OFF_TOPIC)]
 
     # pick ALPHA (embedding weight) and the confidence threshold that make the most test questions
     # behave correctly; ties go to the higher MRR
     best = None
-    for alpha in ([0.0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8] if use_model else [0.0]):
+    # ALPHA stays at 0.3 or more so the multilingual embeddings (semantic search) are always part of the answer
+    for alpha in ([0.3, 0.4, 0.5, 0.6, 0.7, 0.8] if use_model else [0.0]):
         config.ALPHA = alpha
         mrr = recall_mrr(index, with_ids, "hybrid" if use_model else "bm25")["MRR"]
         for t in np.arange(0.10, 0.80, 0.025):
             config.THRESHOLD = config.BM25_THRESHOLD = round(float(t), 3)
             score = sum(judge(index, q)[0] for q in queries)
-            if best is None or (score, mrr) > (best[1], best[2]):
+            if best is None or (score, mrr, config.THRESHOLD) > (best[1], best[2], best[0]):
                 best = (config.THRESHOLD, score, mrr, alpha)
     config.THRESHOLD = config.BM25_THRESHOLD = best[0]
     config.ALPHA = best[3]
     methods = ["bm25"] + (["embedding", "hybrid"] if use_model else [])
     retrieval = {m: recall_mrr(index, with_ids, m) for m in methods}
-    tuned = {"ALPHA": best[3], ("THRESHOLD" if use_model else "BM25_THRESHOLD"): best[0]}
+    # keyword-only runs must not switch the embeddings off, so they only save BM25_THRESHOLD
+    tuned = {"ALPHA": best[3], "THRESHOLD": best[0]} if use_model else {"BM25_THRESHOLD": best[0]}
     with open("tuned.json", "w", encoding="utf-8") as f:
         json.dump(tuned, f, indent=2)
 

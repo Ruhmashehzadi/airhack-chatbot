@@ -5,3 +5,5 @@ __pycache__/
 logs/
 *.log
 my-finetuned-model/
+venv/
+env/
