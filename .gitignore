@@ -1,5 +1,7 @@
-venv/
 .env
-__pycache__/
-*.pyc
 .streamlit/secrets.toml
+.venv/
+__pycache__/
+logs/
+*.log
+my-finetuned-model/

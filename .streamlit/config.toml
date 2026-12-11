@@ -1,0 +1,9 @@
+[client]
+showErrorDetails = "none"
+toolbarMode = "viewer"
+
+[server]
+maxUploadSize = 1
+
+[theme]
+primaryColor = "#0F766E"
